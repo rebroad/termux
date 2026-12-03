@@ -73,6 +73,7 @@ jobs:
           if-no-files-found: error
 
       - name: Attach companion APKs to the matching main-app release
+        if: ${{ github.event_name != 'push' }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
