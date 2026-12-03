@@ -5,7 +5,7 @@ mkdir -p dist
 expected_certificate="b6da01480eefd5fbf2cd3771b8d1021ec791304bdd6c4bf41d3faabad48ee5e1"
 verifier="$ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner"
 
-for kind in api boot; do
+for kind in api boot tasker; do
   apk_dir="termux-${kind}/app/build/outputs/apk/release"
   metadata="$apk_dir/output-metadata.json"
   [[ -s "$metadata" ]] || { echo "Missing Gradle output metadata: $metadata" >&2; exit 1; }
@@ -41,4 +41,4 @@ PY
   echo "Verified $kind version $version_name (versionCode $version_code) signed with matching test key."
 done
 
-(cd dist && sha256sum termux-api-*.apk termux-boot-*.apk > SHA256SUMS-companions.txt)
+(cd dist && sha256sum termux-api-*.apk termux-boot-*.apk termux-tasker-*.apk > SHA256SUMS-companions.txt)

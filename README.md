@@ -46,13 +46,13 @@ experimental and has not yet been smoke-tested on a physical Android device. See
 
 ## Companion APKs
 
-**Termux:API** and **Termux:Boot** are separate Android applications. Download
+**Termux:API**, **Termux:Boot**, and **Termux:Tasker** are separate Android applications. Download
 their signed APKs from the **same GitHub release as the main Termux APK**:
 `termux-api-0.53.0-rebroad.1.apk` and
-`termux-boot-0.8.1-rebroad.1.apk`. The companion APKs are built from this
-repository's pinned `rebroad/termux-api` and `rebroad/termux-boot` forks and
-signed with the **same public untrusted Termux test certificate** as the
-main app. `SHA256SUMS-companions.txt` contains companion checksums.
+`termux-boot-0.8.1-rebroad.1.apk`, alongside the versioned Termux:Tasker APK.
+The companion APKs are built from this repository's pinned companion forks and
+signed with the **same public untrusted Termux test certificate** as the main
+app. `SHA256SUMS-companions.txt` contains companion checksums.
 
 Install the main app first, then the individual companion APKs. They cannot
 all be installed as one standard APK. If you previously installed companion
