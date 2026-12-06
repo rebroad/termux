@@ -7,7 +7,7 @@ set -euo pipefail
 overlay="$1"
 repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 pubkey="$repo_dir/assets/rebroad-archive-key.asc"
-pubkey_sha256="49f10af5d74a3e79508693d80a4ccaa9f86200ce654b6b853ac0ebade6577bfc"
+pubkey_sha256="97b269e8a8c3c32f16023d23e4924ca101e059cfbde3787f4b8f2285f212b381"
 repo_url="https://raw.githubusercontent.com/rebroad/termux-packages/apt-repo"
 prefix="/data/data/com.termux/files/usr"
 
