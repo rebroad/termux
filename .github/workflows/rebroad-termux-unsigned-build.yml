@@ -77,14 +77,6 @@ jobs:
             TERMUX_CORE_PKG__INSTALL_PREFIX="$RUNNER_TEMP/termux-core-root/data/data/com.termux/files/usr" \
             CC="$ndk_root/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
 
-      # Beta uses Gradle 7.2 / AGP 4.2.2 under Java 11. New SDK manager and
-      # our native termux-exec build require the earlier Java 17 environment.
-      - name: Switch to Java 11 for F-Droid beta Gradle
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "11"
-
       - name: Verify rebased F-Droid beta version and bootstrap second stage
         shell: bash
         run: |
