@@ -89,9 +89,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -Fq 'versionName "0.119.0-beta.3-rebroad.6"' termux-app/app/build.gradle
-          grep -Fq 'versionCode 1030' termux-app/app/build.gradle
-          grep -Fq 'Running Termux bootstrap second stage.' termux-app/app/src/main/java/com/termux/app/TermuxInstaller.java
+          version_name=$(sed -n 's/^[[:space:]]*versionName "\([^"]*\)".*/\1/p' termux-app/app/build.gradle | head -n1)
+          version_code=$(sed -n 's/^[[:space:]]*versionCode \([0-9][0-9]*\).*/\1/p' termux-app/app/build.gradle | head -n1)
+          printf 'Checked out Termux version: %s (%s)\n' "$version_name" "$version_code"
+          [[ "$version_name" == "0.119.0-beta.3-rebroad.6" ]] || { echo "Unexpected Termux version name: $version_name" >&2; exit 1; }
+          [[ "$version_code" == "1030" ]] || { echo "Unexpected Termux version code: $version_code" >&2; exit 1; }
+          bootstrap_installer=termux-app/app/src/main/java/com/termux/app/TermuxInstaller.java
+          if ! grep -Fq 'Running Termux bootstrap second stage.' "$bootstrap_installer"; then
+            echo "Bootstrap second-stage log marker missing from $bootstrap_installer" >&2
+            grep -En 'bootstrap second stage|bootstrap second-stage' "$bootstrap_installer" || true
+            exit 1
+          fi
 
       - name: Build test-signed release APK
         run: ./scripts/build-termux.sh
