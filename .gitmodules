@@ -16,3 +16,6 @@
 [submodule "termux-packages"]
 	path = termux-packages
 	url = https://github.com/rebroad/termux-packages.git
+[submodule "termux-x11"]
+	path = termux-x11
+	url = https://github.com/rebroad/termux-x11.git
