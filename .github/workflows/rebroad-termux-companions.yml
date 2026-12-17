@@ -62,6 +62,8 @@ jobs:
 
       - name: Verify companion APKs, signing certificate and checksums
         shell: bash
+        env:
+          COMPANION_SIGNING_FLAVOR: test-key
         run: bash .github/scripts/package-companion-apks.sh
 
       - name: Upload companion APK build artifacts
@@ -102,10 +104,99 @@ jobs:
           if ! grep -Fq 'Termux:Tasker companion APKs:' <<< "$existing_notes"; then
             {
               printf '%s\n\n' "$existing_notes"
-              echo 'Termux:API, Termux:Boot, and Termux:Tasker companion APKs: the companion files in Assets are'
-              echo 'signed with the SAME PUBLIC, UNTRUSTED test key as the ReBroad main app.'
-              echo 'Install each APK separately; use SHA256SUMS-companions.txt to verify them.'
+              echo 'Termux:API, Termux:Boot, and Termux:Tasker companion APKs are provided in two signing variants.'
+              echo 'Files without the -private-key suffix use the PUBLIC, UNTRUSTED test key.'
+              echo 'Files ending in -private-key.apk use the private ReBroad signing key.'
+              echo 'Install the variant matching your Termux app signer; use the corresponding SHA256SUMS file.'
               echo 'Existing F-Droid-signed companion apps must be removed first (back up data).'
             } > "$RUNNER_TEMP/companion-release-notes.md"
             gh release edit "$release_tag" --notes-file "$RUNNER_TEMP/companion-release-notes.md"
           fi
+
+  build-private-key-companions:
+    if: >-
+      ${{
+        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') ||
+        (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'master')
+      }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    environment: private-signing
+    steps:
+      - name: Check out trusted master revision
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          submodules: recursive
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: ""
+
+      - name: Install Android SDK platforms for companion projects
+        run: sdkmanager --install "platforms;android-34" "platforms;android-35" "build-tools;35.0.0" "build-tools;34.0.0"
+
+      - name: Build companion APKs with protected private signing secrets
+        shell: bash
+        env:
+          TERMUX_PRIVATE_KEYSTORE_BASE64: ${{ secrets.REBROAD_TERMUX_RELEASE_KEYSTORE_BASE64 }}
+          TERMUX_PRIVATE_KEYSTORE_PASSWORD: ${{ secrets.REBROAD_TERMUX_RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [[ -n "$TERMUX_PRIVATE_KEYSTORE_BASE64" && -n "$TERMUX_PRIVATE_KEYSTORE_PASSWORD" ]] || { echo 'Configure both private signing secrets in the private-signing environment' >&2; exit 1; }
+          keystore="$RUNNER_TEMP/termux-release.jks"
+          cleanup() { rm -f -- "$keystore"; }
+          trap cleanup EXIT
+          printf '%s' "$TERMUX_PRIVATE_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          [[ -s "$keystore" ]] || { echo 'Decoded private keystore is empty' >&2; exit 1; }
+          chmod 600 "$keystore"
+          export TERMUX_REBROAD_SIGNING_STORE_FILE="$keystore"
+          export TERMUX_REBROAD_SIGNING_STORE_PASSWORD="$TERMUX_PRIVATE_KEYSTORE_PASSWORD"
+          export TERMUX_REBROAD_SIGNING_KEY_ALIAS=rebroad-termux
+          export TERMUX_REBROAD_SIGNING_KEY_PASSWORD="$TERMUX_PRIVATE_KEYSTORE_PASSWORD"
+          unset TERMUX_PRIVATE_KEYSTORE_BASE64 TERMUX_PRIVATE_KEYSTORE_PASSWORD
+          (cd termux-api && ./gradlew :app:assembleRelease --no-daemon --console=plain)
+          (cd termux-boot && ./gradlew :app:assembleRelease --no-daemon --console=plain)
+          (cd termux-tasker && ./gradlew :app:assembleRelease --no-daemon --console=plain)
+
+      - name: Verify private-key APKs and checksums
+        shell: bash
+        env:
+          COMPANION_SIGNING_FLAVOR: private-key
+          COMPANION_EXPECTED_CERTIFICATE: 2ea5b3b798da2291c60a379eac9600ef0e49fd0738c1446e0fa0eb2ccb6260a6
+        run: bash .github/scripts/package-companion-apks.sh
+
+      - name: Upload privately signed companion APK artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: rebroad-termux-companions-private-key
+          path: |
+            dist/termux-api-*-private-key.apk
+            dist/termux-boot-*-private-key.apk
+            dist/termux-tasker-*-private-key.apk
+            dist/SHA256SUMS-companions-private-key.txt
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Attach privately signed APKs to the matching release
+        if: ${{ github.event_name == 'workflow_run' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          MAIN_WORKFLOW_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          app_version=$(sed -n 's/^[[:space:]]*versionName "\([^"]*\)".*/\1/p' termux-app/app/build.gradle | head -n1)
+          [[ "$app_version" =~ ^[0-9A-Za-z.+-]+$ ]] || { echo "Unexpected main app version: $app_version" >&2; exit 1; }
+          release_tag="rebroad-v${app_version}-${MAIN_WORKFLOW_SHA:0:7}"
+          gh release view "$release_tag" --json assets --jq '.assets[].name' | grep -Fxq "termux-app-${app_version}.apk"
+          gh release upload "$release_tag" dist/termux-api-*-private-key.apk dist/termux-boot-*-private-key.apk dist/termux-tasker-*-private-key.apk dist/SHA256SUMS-companions-private-key.txt --clobber
